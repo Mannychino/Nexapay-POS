@@ -1,5 +1,13 @@
 # Phase 1 progress
 
+## Backend specification — project foundation
+
+- Added a strict TypeScript configuration, Fastify `buildApp()` and process entry point, health route/controller, and Swagger UI at `/docs`.
+- Added typed environment configuration and `.env.example`, including the PostgreSQL connection setting for the next database stage.
+- Added Vitest app coverage, lint/format configuration, and package scripts while preserving the existing SQLite merchant test in `npm test`.
+- The existing merchant persistence remains a separate legacy slice; this foundation does not introduce payment behavior or Fiber integration.
+- Dependency installation and generated lockfile refresh are pending: npm registry requests timed out in this environment. Consequently, the new app test, typecheck, lint, and format checks could not be run. Existing merchant test passed with `node --test test/merchants.test.js`.
+
 ## 2026-12-10
 
 - The parent workspace had no tracked application files or commits. Initialized a separate local repository in `nexapay-pos/`.
