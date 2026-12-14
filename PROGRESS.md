@@ -5,8 +5,9 @@
 - Added a strict TypeScript configuration, Fastify `buildApp()` and process entry point, health route/controller, and Swagger UI at `/docs`.
 - Added typed environment configuration and `.env.example`, including the PostgreSQL connection setting for the next database stage.
 - Added Vitest app coverage, lint/format configuration, and package scripts while preserving the existing SQLite merchant test in `npm test`.
-- The existing merchant persistence remains a separate legacy slice; this foundation does not introduce payment behavior or Fiber integration.
+- The existing merchant persistence remains a separate legacy slice; the foundation does not include production payment behavior or Fiber integration.
 - Dependency installation and generated lockfile refresh are pending: npm registry requests timed out in this environment. Consequently, the new app test, typecheck, lint, and format checks could not be run. Existing merchant test passed with `node --test test/merchants.test.js`.
+- Added a development-only in-memory simulated CKB payment flow at `POST /demo/transactions`, `POST /demo/transactions/:transactionId/confirm`, and `GET /demo/transactions/:transactionId`. It is explicitly marked simulated, is not registered in production, and does not submit an on-chain transaction or post to a ledger. Tests were added, but remain unrun until dependencies install.
 
 ## 2026-12-10
 

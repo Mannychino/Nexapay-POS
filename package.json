@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.21.0 <25" },
+  "engines": {
+    "node": ">=24.21.0 <25"
+  },
   "dependencies": {
     "@fastify/swagger": "9.9.6",
     "@fastify/swagger-ui": "6.1.2",
@@ -18,7 +20,7 @@
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
     "typescript-eslint": "^8.0.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -30,5 +32,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
