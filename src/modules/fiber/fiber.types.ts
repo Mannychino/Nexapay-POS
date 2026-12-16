@@ -50,11 +50,52 @@ export interface JsonRpcRequest {
   jsonrpc: '2.0';
   id: number;
   method: string;
-  params: unknown[];
+  params: unknown;
 }
 
 export interface JsonRpcErrorResponse {
   code: number;
   message: string;
   data?: unknown;
+}
+
+export type FiberInvoiceCurrency = 'Fibb' | 'Fibt' | 'Fibd';
+
+export type FiberInvoiceStatus =
+  | 'Open'
+  | 'Cancelled'
+  | 'Expired'
+  | 'Received'
+  | 'Paid';
+
+export interface FiberInvoiceData {
+  timestamp: string;
+  payment_hash: string;
+  attrs: unknown[];
+}
+
+export interface FiberCkbInvoice {
+  currency: FiberInvoiceCurrency;
+  amount: string | null;
+  signature: string | null;
+  data: FiberInvoiceData;
+}
+
+export interface FiberInvoiceResult {
+  invoice_address: string;
+  invoice: FiberCkbInvoice;
+}
+
+export interface FiberGetInvoiceResult extends FiberInvoiceResult {
+  status: FiberInvoiceStatus;
+}
+
+export interface FiberNewInvoiceParams {
+  /** Hex-encoded shannons, e.g. 10 CKB = 0x3b9aca00. */
+  amount: string;
+  description?: string;
+  currency: FiberInvoiceCurrency;
+  expiry?: string;
+  allow_mpp?: boolean;
+  allow_trampoline_routing?: boolean;
 }

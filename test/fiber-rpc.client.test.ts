@@ -200,3 +200,203 @@ describe('FiberRpcClient', () => {
     ).rejects.toBeInstanceOf(FiberTimeoutError);
   });
 });
+const invoiceFixture = {
+  invoice_address: 'fibt1exampleinvoiceaddress',
+  invoice: {
+    currency: 'Fibt',
+    amount: '0x3b9aca00',
+    signature: null,
+    data: {
+      timestamp: '0x6553f100',
+      payment_hash: `0x${'a'.repeat(64)}`,
+      attrs: [],
+    },
+  },
+};
+
+const paidInvoiceFixture = {
+  ...invoiceFixture,
+  status: 'Paid',
+};
+
+describe('Fiber invoice RPC methods', () => {
+  it('creates an invoice using named parameters', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: invoiceFixture,
+      }),
+    );
+
+    const client = createClient(fetchMock);
+
+    const result = await client.newInvoice({
+      amount: '0x3b9aca00',
+      currency: 'Fibt',
+      description: 'Nexapay test payment',
+    });
+
+    expect(result).toEqual(invoiceFixture);
+
+    const requestBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body),
+    ) as {
+      method: string;
+      params: unknown;
+    };
+
+    expect(requestBody.method).toBe('new_invoice');
+    expect(requestBody.params).toEqual([{
+      amount: '0x3b9aca00',
+      currency: 'Fibt',
+      description: 'Nexapay test payment',
+    }]);
+  });
+
+  it('retrieves an invoice and its Paid status', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: paidInvoiceFixture,
+      }),
+    );
+
+    const result = await createClient(fetchMock).getInvoice(
+      `0x${'a'.repeat(64)}`,
+    );
+
+    expect(result).toEqual(paidInvoiceFixture);
+
+    const requestBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body),
+    ) as {
+      method: string;
+      params: unknown;
+    };
+
+    expect(requestBody.method).toBe('get_invoice');
+    expect(requestBody.params).toEqual([{
+      payment_hash: `0x${'a'.repeat(64)}`,
+    }]);
+  });
+
+  it.each(['Open', 'Received', 'Paid', 'Expired', 'Cancelled'] as const)(
+    'accepts the %s invoice status without changing it',
+    async (status) => {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        jsonResponse({
+          jsonrpc: '2.0',
+          id: 1,
+          result: {
+            ...invoiceFixture,
+            status,
+          },
+        }),
+      );
+
+      const result = await createClient(fetchMock).getInvoice(
+        `0x${'a'.repeat(64)}`,
+      );
+
+      expect(result.status).toBe(status);
+    },
+  );
+
+  it('cancels an invoice using its payment hash', async () => {
+    const cancelledInvoice = {
+      ...invoiceFixture,
+      status: 'Cancelled',
+    };
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: cancelledInvoice,
+      }),
+    );
+
+    const result = await createClient(fetchMock).cancelInvoice(
+      `0x${'a'.repeat(64)}`,
+    );
+
+    expect(result).toEqual(cancelledInvoice);
+
+    const requestBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body),
+    ) as {
+      method: string;
+      params: unknown;
+    };
+
+    expect(requestBody.method).toBe('cancel_invoice');
+    expect(requestBody.params).toEqual([{
+      payment_hash: `0x${'a'.repeat(64)}`,
+    }]);
+  });
+
+  it('rejects an invoice with an invalid payment hash', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          ...invoiceFixture,
+          invoice: {
+            ...invoiceFixture.invoice,
+            data: {
+              ...invoiceFixture.invoice.data,
+              payment_hash: '0x1234',
+            },
+          },
+        },
+      }),
+    );
+
+    await expect(
+      createClient(fetchMock).newInvoice({
+        amount: '0x3b9aca00',
+        currency: 'Fibt',
+      }),
+    ).rejects.toBeInstanceOf(FiberMalformedResponseError);
+  });
+
+  it('rejects an unknown invoice status', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          ...invoiceFixture,
+          status: 'Settled',
+        },
+      }),
+    );
+
+    await expect(
+      createClient(fetchMock).getInvoice(`0x${'a'.repeat(64)}`),
+    ).rejects.toBeInstanceOf(FiberMalformedResponseError);
+  });
+
+  it('propagates a Fiber RPC error when invoice creation fails', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        error: {
+          code: -32602,
+          message: 'Invalid invoice parameters',
+        },
+      }),
+    );
+
+    await expect(
+      createClient(fetchMock).newInvoice({
+        amount: '0x3b9aca00',
+        currency: 'Fibt',
+      }),
+    ).rejects.toBeInstanceOf(FiberRpcError);
+  });
+});

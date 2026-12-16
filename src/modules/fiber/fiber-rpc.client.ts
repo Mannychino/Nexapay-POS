@@ -1,4 +1,9 @@
 import type {
+  FiberGetInvoiceResult,
+  FiberInvoiceCurrency,
+  FiberInvoiceResult,
+  FiberInvoiceStatus,
+  FiberNewInvoiceParams,
   FiberNodeInfo,
   FiberScript,
   FiberUdtConfig,
@@ -55,6 +60,10 @@ function isString(value: unknown): value is string {
 
 function isHex(value: unknown): value is string {
   return isString(value) && /^0x[0-9a-fA-F]+$/.test(value);
+}
+
+function isPaymentHash(value: unknown): value is string {
+  return isString(value) && /^0x[0-9a-fA-F]{64}$/.test(value);
 }
 
 function isScript(value: unknown): value is FiberScript {
@@ -160,6 +169,67 @@ function isNodeInfo(value: unknown): value is FiberNodeInfo {
   return true;
 }
 
+const invoiceCurrencies: FiberInvoiceCurrency[] = ['Fibb', 'Fibt', 'Fibd'];
+
+const invoiceStatuses: FiberInvoiceStatus[] = [
+  'Open',
+  'Cancelled',
+  'Expired',
+  'Received',
+  'Paid',
+];
+
+function isInvoiceCurrency(value: unknown): value is FiberInvoiceCurrency {
+  return (
+    isString(value) &&
+    invoiceCurrencies.includes(value as FiberInvoiceCurrency)
+  );
+}
+
+function isInvoiceStatus(value: unknown): value is FiberInvoiceStatus {
+  return (
+    isString(value) && invoiceStatuses.includes(value as FiberInvoiceStatus)
+  );
+}
+
+function isInvoiceResult(value: unknown): value is FiberInvoiceResult {
+  if (!isRecord(value) || !isString(value.invoice_address)) {
+    return false;
+  }
+
+  const invoice = value.invoice;
+
+  if (!isRecord(invoice) || !isInvoiceCurrency(invoice.currency)) {
+    return false;
+  }
+
+  if (
+    !(invoice.amount === null || isHex(invoice.amount)) ||
+    !(invoice.signature === null || isString(invoice.signature))
+  ) {
+    return false;
+  }
+
+  const data = invoice.data;
+
+  return (
+    isRecord(data) &&
+    isHex(data.timestamp) &&
+    isPaymentHash(data.payment_hash) &&
+    Array.isArray(data.attrs)
+  );
+}
+
+function isGetInvoiceResult(
+  value: unknown,
+): value is FiberGetInvoiceResult {
+  return (
+    isInvoiceResult(value) &&
+    isRecord(value) &&
+    isInvoiceStatus(value.status)
+  );
+}
+
 function isRpcError(value: unknown): value is JsonRpcErrorResponse {
   return (
     isRecord(value) &&
@@ -182,14 +252,17 @@ export class FiberRpcClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  async getNodeInfo(): Promise<FiberNodeInfo> {
+  private async call(
+    method: string,
+    params: unknown,
+  ): Promise<unknown> {
     const id = ++this.requestId;
 
     const request: JsonRpcRequest = {
       jsonrpc: '2.0',
       id,
-      method: 'node_info',
-      params: [],
+      method,
+      params,
     };
 
     const signal = AbortSignal.timeout(this.options.timeoutMs);
@@ -262,12 +335,56 @@ export class FiberRpcClient {
       );
     }
 
-    if (!isNodeInfo(payload.result)) {
+    return payload.result;
+  }
+
+  async getNodeInfo(): Promise<FiberNodeInfo> {
+    const result = await this.call('node_info', []);
+
+    if (!isNodeInfo(result)) {
       throw new FiberMalformedResponseError(
         'Fiber returned an invalid node_info result',
       );
     }
 
-    return payload.result;
+    return result;
+  }
+
+  async newInvoice(
+    params: FiberNewInvoiceParams,
+  ): Promise<FiberInvoiceResult> {
+    const result = await this.call('new_invoice', [params]);
+
+    if (!isInvoiceResult(result)) {
+      throw new FiberMalformedResponseError(
+        'Fiber returned an invalid new_invoice result',
+      );
+    }
+
+    return result;
+  }
+
+  async getInvoice(paymentHash: string): Promise<FiberGetInvoiceResult> {
+    const result = await this.call('get_invoice', [{ payment_hash: paymentHash }]);
+
+    if (!isGetInvoiceResult(result)) {
+      throw new FiberMalformedResponseError(
+        'Fiber returned an invalid get_invoice result',
+      );
+    }
+
+    return result;
+  }
+
+  async cancelInvoice(paymentHash: string): Promise<FiberGetInvoiceResult> {
+    const result = await this.call('cancel_invoice', [{ payment_hash: paymentHash }]);
+
+    if (!isGetInvoiceResult(result)) {
+      throw new FiberMalformedResponseError(
+        'Fiber returned an invalid cancel_invoice result',
+      );
+    }
+
+    return result;
   }
 }

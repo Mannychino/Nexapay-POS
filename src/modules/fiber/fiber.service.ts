@@ -1,6 +1,11 @@
 import { env } from '../../config/env.js';
 import { FiberRpcClient } from './fiber-rpc.client.js';
-import type { FiberNodeInfo } from './fiber.types.js';
+import type {
+  FiberGetInvoiceResult,
+  FiberInvoiceResult,
+  FiberNewInvoiceParams,
+  FiberNodeInfo,
+} from './fiber.types.js';
 
 export function createFiberService(
   client = new FiberRpcClient({
@@ -11,6 +16,20 @@ export function createFiberService(
   return {
     getNodeInfo(): Promise<FiberNodeInfo> {
       return client.getNodeInfo();
+    },
+
+    createInvoice(
+      params: FiberNewInvoiceParams,
+    ): Promise<FiberInvoiceResult> {
+      return client.newInvoice(params);
+    },
+
+    getInvoice(paymentHash: string): Promise<FiberGetInvoiceResult> {
+      return client.getInvoice(paymentHash);
+    },
+
+    cancelInvoice(paymentHash: string): Promise<FiberGetInvoiceResult> {
+      return client.cancelInvoice(paymentHash);
     },
   };
 }
